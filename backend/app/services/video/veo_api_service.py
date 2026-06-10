@@ -75,6 +75,37 @@ class VeoAPIService:
         story_id,
         video_segment.id,
     )
+
+    # Duration Validation & Fallbacks
+    if video_segment.video_gen_task in [
+        video_request_models.VideoGenTasks.IMAGE_TO_VIDEO.value,
+        video_request_models.VideoGenTasks.TEXT_TO_VIDEO.value,
+    ]:
+      if video_segment.duration_in_secs not in [4, 6, 8]:
+        logging.warning(
+            "Invalid duration %s for task %s. Forcing to 8.",
+            video_segment.duration_in_secs,
+            video_segment.video_gen_task,
+        )
+        video_segment.duration_in_secs = 8
+    elif (
+        video_segment.video_gen_task
+        == video_request_models.VideoGenTasks.VIDEO_EXTENSION.value
+    ):
+      if video_segment.duration_in_secs != 7:
+        logging.warning(
+            "Invalid duration %s for video-extension. Forcing to 7.",
+            video_segment.duration_in_secs,
+        )
+        video_segment.duration_in_secs = 7
+
+    for seed in video_segment.seed_images:
+      if seed.gcs_uri:
+        seed.gcs_uri = utils.get_gcs_uri_from_signed_uri(seed.gcs_uri)
+    for ext_video in video_segment.selected_videos_for_extension:
+      if ext_video.gcs_uri:
+        ext_video.gcs_uri = utils.get_gcs_uri_from_signed_uri(ext_video.gcs_uri)
+
     retries = 3
     for this_retry in range(retries):
       try:
@@ -288,8 +319,14 @@ class VeoAPIService:
           print(
               f"ERROR: the following issue can't be retried: {error_message}\n"
           )
-          # Raise exception for non-retriable errors
-          raise
+          # Return response for non-retriable errors instead of crashing batch process
+          return video_gen_models.VideoGenerationResponse(
+              done=False,
+              operation_name="None",
+              execution_message=error_message,
+              videos=[],
+              video_segment=video_segment,
+          )
 
   def get_generic_generation_config(
       self,

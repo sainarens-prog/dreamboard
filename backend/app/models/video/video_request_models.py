@@ -256,6 +256,18 @@ class VideoMergeRequest(BaseModel):
   video_segments: list[VideoSegmentMergeOperation]
 
 
+class VideoCutSegment(BaseModel):
+  """Represents a segment to cut."""
+  start_time: float
+  end_time: float
+
+
+class VideoCutRequest(BaseModel):
+  """Represents a request to cut a video segment."""
+  gcs_uri: str
+  segments_to_cut: list[VideoCutSegment]
+
+
 class LogoOverlayOptions(BaseModel):
   """
   Represents options for overlaying a logo on a generated video.

@@ -11,3 +11,5 @@ python-multipart==0.0.22
 scikit-image==0.26.0
 scipy==1.17.0
 uvicorn[standard]==0.40.0
+google-api-python-client
+python-pptx

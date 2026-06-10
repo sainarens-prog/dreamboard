@@ -14,11 +14,12 @@
 
 """Module for generic functions."""
 
-import os
-from concurrent import futures
-import shutil
-import uuid
 import logging
+import os
+import shutil
+import urllib.parse
+import uuid
+from concurrent import futures
 import google.cloud.logging as gcp_logging
 from services import storage_service
 from typing import Dict
@@ -326,7 +327,7 @@ def get_uri_from_public_url(public_uri: str):
 
 def get_file_name_from_uri(uri: str):
   """
-  Gets the file name from a URI.
+  Gets the file name from a URI, stripping query parameters to avoid Errno 36 File name too long.
 
   Args:
       uri: The URI of the file.
@@ -334,7 +335,8 @@ def get_file_name_from_uri(uri: str):
   Returns:
       The extracted file name, or an empty string if not found.
   """
-  uri_parts = uri.split("/")
+  clean_uri = urllib.parse.unquote(uri.split("?")[0])
+  uri_parts = clean_uri.split("/")
   if len(uri_parts) > 1:
     # File name is the last element in the URI parts
     return f"{uri_parts[-1]}"
@@ -351,7 +353,7 @@ def get_folder_path_from_uri(uri: str):
   Returns:
       The extracted folder path as a list of directory names.
   """
-  folder_path = uri.replace("gs://", "")  # Remove GCS prefix
+  folder_path = urllib.parse.unquote(uri.replace("gs://", ""))  # Remove GCS prefix
   uri_parts = folder_path.split("/")
   folder_path = uri_parts[0 : (len(uri_parts) - 2)]
 
@@ -368,57 +370,30 @@ def get_full_path_from_uri(uri: str):
   Returns:
       The full path of the file within the bucket.
   """
-  full_path = uri.replace("gs://", "")  # Remove GCS prefix
+  full_path = urllib.parse.unquote(uri.replace("gs://", ""))  # Remove GCS prefix
 
   return full_path
 
 
 def get_signed_uri_from_gcs_uri(uri: str):
-  """Converts a full GCS URI into a temporary signed URL.
-
-  This is a convenience function that takes a GCS URI (e.g., 'gs://...'),
-  extracts the blob name, and then generates a v4 signed URL for it.
-
-  Args:
-      uri (str): The complete GCS URI for the desired object.
-
-  Returns:
-      str: A temporary, publicly accessible signed URL to download the object.
-  """
-  if os.getenv("ENV") == "dev":
-    url = get_mtls_uri_from_gcs_uri(uri)
-  else:
-    blob_name = get_blob_name_from_gcs_uri(uri)
-    url = storage_service.storage_service.generate_signed_url(blob_name)
-  return url
-
-
-def get_mtls_uri_from_gcs_uri(uri: str):
-  """
-  Converts a GCS URI back to a sign mtls URI.
-
-  Args:
-      uri: The GCS URI (e.g., "gs://my-bucket/path/to/file").
-
-  Returns:
-      The signed mtls URI (e.g.,
-           "https://storage.mtls.cloud.google.com/my-bucket/path/to/file").
-  """
-  return uri.replace("gs://", "https://storage.mtls.cloud.google.com/")
+  """Converts a full GCS URI into a temporary signed URL."""
+  blob_name = get_blob_name_from_gcs_uri(uri)
+  try:
+    # Always attempt to generate a secure signed URL first
+    return storage_service.storage_service.generate_signed_url(blob_name)
+  except Exception as e:
+    # Fallback ONLY if signing fails (e.g., local dev using user credentials without IAM signing rights)
+    logging.warning(f"Failed to generate signed URL, falling back to public URI: {e}")
+    return uri.replace("gs://", "https://storage.googleapis.com/")
 
 
 def get_gcs_uri_from_signed_uri(uri: str):
-  """
-  Converts a signed URI back to a GCS URI.
-
-  Args:
-      uri: The signed URI (e.g.,
-           "https://storage.mtls.cloud.google.com/my-bucket/path/to/file").
-
-  Returns:
-      The GCS URI (e.g., "gs://my-bucket/path/to/file").
-  """
-  return uri.replace("https://storage.mtls.cloud.google.com/", "gs://")
+  """Converts a signed URI back to a GCS URI."""
+  uri = uri.replace("https://storage.mtls.cloud.google.com/", "gs://")
+  uri = uri.replace("https://storage.googleapis.com/", "gs://")
+  # Strip query parameters if it was a signed URL
+  clean_uri = uri.split("?")[0]
+  return urllib.parse.unquote(clean_uri)
 
 
 def get_blob_name_from_gcs_uri(gcs_uri: str) -> str:
@@ -433,7 +408,8 @@ def get_blob_name_from_gcs_uri(gcs_uri: str) -> str:
   Returns:
       str: The name of the blob (e.g., 'object/name.txt').
   """
-  return gcs_uri.replace(f"gs://{os.getenv("GCS_BUCKET")}/", "")
+  clean = gcs_uri.replace(f"gs://{os.getenv('GCS_BUCKET')}/", "")
+  return urllib.parse.unquote(clean)
 
 
 def execute_tasks_in_parallel(tasks: list[any]) -> None:

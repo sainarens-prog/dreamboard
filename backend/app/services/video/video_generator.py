@@ -323,6 +323,50 @@ class VideoGenerator:
 
     return video_merge_response
 
+  def cut_video(self, story_id: str, request: video_request_models.VideoCutRequest) -> video_gen_models.Video:
+    """Cuts a video by removing specified segments."""
+    canonical_gcs_uri = utils.get_gcs_uri_from_signed_uri(request.gcs_uri)
+    input_file_name = utils.get_file_name_from_uri(canonical_gcs_uri)
+    output_folder = utils.get_videos_gcs_fuse_path(story_id)
+    input_fuse_path = f"{output_folder}/{input_file_name}"
+    
+    if not os.path.exists(output_folder):
+      os.makedirs(output_folder)
+    
+    from services import storage_service
+    storage_service.storage_service.download_file_to_server(input_fuse_path, canonical_gcs_uri)
+    
+    import time
+    output_file_name = f"cut_{int(time.time())}_{input_file_name}"
+    output_fuse_path = f"{output_folder}/{output_file_name}"
+    
+    # Convert Pydantic models to dicts for Ana's logic
+    segments_dict = [{"start_time": s.start_time, "end_time": s.end_time} for s in request.segments_to_cut]
+    
+    self.editing_service.cut_video_segments_from_video(
+        input_path=input_fuse_path,
+        segments_to_cut=segments_dict,
+        output_path=output_fuse_path
+    )
+    
+    output_gcs_path = f"{utils.get_videos_bucket_folder_path(story_id)}/{output_file_name}"
+    storage_service.storage_service.upload_from_filename(output_fuse_path, output_gcs_path)
+    
+    final_video_uri = f"{utils.get_videos_bucket_base_path(story_id)}/{output_file_name}"
+    
+    # Calculate new duration (rough estimate)
+    new_duration = sum([s["end_time"] - s["start_time"] for s in segments_dict])
+    
+    return video_gen_models.Video(
+        id=str(uuid.uuid4()),
+        name=output_file_name,
+        gcs_uri=final_video_uri,
+        signed_uri=utils.get_signed_uri_from_gcs_uri(final_video_uri),
+        gcs_fuse_path=output_fuse_path,
+        mime_type="video/mp4",
+        duration=new_duration
+    )
+
   def apply_logo_overlay_to_video(
       self,
       story_id: str,

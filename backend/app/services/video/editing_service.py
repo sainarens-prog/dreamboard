@@ -261,6 +261,75 @@ class EditingService:
 
     return new_gcs_path
 
+  def cut_video_segment_simple(self, input_path: str, start_time: float, end_time: float, output_path: str):
+    """Simplified cut method that takes direct paths."""
+    original_clip = None
+    final_clip = None
+    try:
+      original_clip = editor.VideoFileClip(input_path)
+      if start_time < 0: start_time = 0.0
+      if end_time > original_clip.duration: end_time = original_clip.duration
+      
+      final_clip = original_clip.subclip(start_time, end_time)
+      final_clip.write_videofile(output_path, codec="libx264", audio_codec="aac")
+    finally:
+      if original_clip: original_clip.close()
+      if final_clip: final_clip.close()
+
+
+  def cut_video_segments_from_video(self, input_path: str, segments_to_cut: list[dict], output_path: str):
+    """Removes specified segments from a video and merges the remaining parts."""
+    if not os.path.exists(input_path):
+      raise FileNotFoundError(f"Original video path not found: {input_path}")
+        
+    original_clip = editor.VideoFileClip(input_path)
+    video_duration = original_clip.duration
+    
+    # Sort segments by start time
+    sorted_segments = sorted(segments_to_cut, key=lambda x: float(x['start_time']))
+    
+    keep_segments = []
+    current_time = 0.0
+    
+    for segment in sorted_segments:
+      start = float(segment['start_time'])
+      end = float(segment['end_time'])
+      
+      if start > current_time:
+        keep_segments.append({"start_time": current_time, "end_time": start})
+          
+      current_time = max(current_time, end)
+        
+    if current_time < video_duration:
+      keep_segments.append({"start_time": current_time, "end_time": video_duration})
+        
+    if not keep_segments:
+      raise ValueError("All video segments were removed.")
+        
+    clips_to_keep = []
+    try:
+      for segment in keep_segments:
+        start_time = segment["start_time"]
+        end_time = segment["end_time"]
+        duration = end_time - start_time
+        
+        if duration <= 0.001: # Avoid extremely short clips
+          continue
+            
+        clips_to_keep.append(original_clip.subclip(start_time, end_time))
+          
+      if not clips_to_keep:
+        raise ValueError("No valid clips were generated for the remaining segments.")
+          
+      final_clip = editor.concatenate_videoclips(clips_to_keep)
+      final_clip.write_videofile(output_path, codec="libx264", audio_codec="aac")
+    finally:
+      original_clip.close()
+      for c in clips_to_keep:
+        c.close()
+      if 'final_clip' in locals() and final_clip:
+        final_clip.close()
+
 
 # Create a singleton instance of the EditingService for application-wide use.
 editing_service = EditingService()

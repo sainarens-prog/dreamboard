@@ -184,3 +184,31 @@ def remove_story(user_id: str, story_id: str):
       return JSONResponse(content=error_response)
     else:
       raise HTTPException(status_code=500, detail=str(ex)) from ex
+
+
+@story_router.post("/export_to_sheets/{user_id}/{story_id}")
+def export_to_sheets(user_id: str, story_id: str):
+  """Exports a story to Google Sheets."""
+  try:
+    sheet_url = story_service.export_to_sheets(user_id, story_id)
+    return JSONResponse(content={"url": sheet_url}, status_code=200)
+  except Exception as ex:
+    logging.error(f"DreamBoard - STORY_ROUTES-export_to_sheets: ERROR: {str(ex)}")
+    if os.getenv("USE_AUTH_MIDDLEWARE"):
+      return JSONResponse(content={"status_code": 500, "error_message": str(ex)})
+    else:
+      raise HTTPException(status_code=500, detail=str(ex)) from ex
+
+
+@story_router.post("/export_to_pptx/{user_id}/{story_id}")
+def export_to_pptx(user_id: str, story_id: str):
+  """Exports a story presentation deck to PowerPoint (.pptx)."""
+  try:
+    pptx_url = story_service.export_to_pptx(user_id, story_id)
+    return JSONResponse(content={"url": pptx_url}, status_code=200)
+  except Exception as ex:
+    logging.error(f"DreamBoard - STORY_ROUTES-export_to_pptx: ERROR: {str(ex)}")
+    if os.getenv("USE_AUTH_MIDDLEWARE"):
+      return JSONResponse(content={"status_code": 500, "error_message": str(ex)})
+    else:
+      raise HTTPException(status_code=500, detail=str(ex)) from ex

@@ -17,6 +17,7 @@
 import datetime
 import logging
 import os
+import urllib.parse
 
 import google.auth
 from core.config import settings
@@ -58,7 +59,8 @@ class StorageService:
     Returns:
         The GCS blob object.
     """
-    bucket, path = uri.replace("gs://", "").split("/", 1)
+    clean_uri = urllib.parse.unquote(uri.split("?")[0])
+    bucket, path = clean_uri.replace("gs://", "").split("/", 1)
     return self.storage_client.get_bucket(bucket).get_blob(path)
 
   def download_file_to_server(self, output_path: str, uri: str) -> str:

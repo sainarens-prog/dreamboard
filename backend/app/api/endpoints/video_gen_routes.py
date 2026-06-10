@@ -164,6 +164,26 @@ def merge_videos(
       raise HTTPException(status_code=500, detail=str(ex)) from ex
 
 
+@video_gen_router.post("/cut_video/{story_id}")
+def cut_video(
+    story_id: str,
+    request: video_request_models.VideoCutRequest,
+    video_generator: VideoServiceDep,
+) -> video_gen_models.Video:
+  """
+  Cuts a video segment based on start and end seconds.
+  """
+  try:
+    logging.info(f"DreamBoard - VIDEO_GEN_ROUTES: Cutting video for story {story_id}...")
+    return video_generator.cut_video(story_id, request)
+  except Exception as ex:
+    logging.error(f"DreamBoard - VIDEO_GEN_ROUTES-cut_video: ERROR: {str(ex)}")
+    if os.getenv("USE_AUTH_MIDDLEWARE"):
+      return JSONResponse(content={"status_code": 500, "error_message": str(ex)})
+    else:
+      raise HTTPException(status_code=500, detail=str(ex)) from ex
+
+
 @video_gen_router.post("/apply_text_overlay/{story_id}")
 def apply_text_overlay(
     story_id: str,

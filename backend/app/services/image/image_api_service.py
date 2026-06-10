@@ -92,7 +92,8 @@ class ImageAPIService:
             mime_type=ref.mime_type, image_bytes=ref.image_bytes
         )
       elif ref.gcs_uri:
-        ref_image = types.Image.from_file(location=ref.gcs_uri)
+        clean_uri = utils.get_gcs_uri_from_signed_uri(ref.gcs_uri)
+        ref_image = types.Image.from_file(location=clean_uri)
       else:
         # No valid image source provided for reference or not needed.
         ref_image = None
@@ -297,8 +298,9 @@ class ImageAPIService:
     # Add reference images if any
     if image_gen_operation.reference_images:
       for ref_image_obj in image_gen_operation.reference_images:
+        clean_uri = utils.get_gcs_uri_from_signed_uri(ref_image_obj.gcs_uri)
         ref_image = types.Part.from_uri(
-            file_uri=ref_image_obj.gcs_uri, mime_type=ref_image_obj.mime_type
+            file_uri=clean_uri, mime_type=ref_image_obj.mime_type
         )
         contents.append(ref_image)
 
@@ -350,7 +352,7 @@ class ImageAPIService:
       elif image := part.as_image():
         # Since automatic storage is not supported, upload it to GCS
         format = image.mime_type.split("/")[1]
-        image_name = f"{int(time.time())}.{format}"  # unique image name
+        image_name = f"{int(time.time())}_{uuid.uuid4().hex[:8]}.{format}"  # unique image name
         final_output_gcs_uri = f"{output_gcs_uri}/{image_name}"
         blob = storage_service.upload_from_bytes(
             final_output_gcs_uri, image.image_bytes, image.mime_type

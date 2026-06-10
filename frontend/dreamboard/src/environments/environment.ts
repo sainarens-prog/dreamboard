@@ -21,11 +21,11 @@
 
 export const environment = {
   production: true,
-  videoGenerationApiURL: '/api/video_generation',
-  imageGenerationApiURL: '/api/image_generation',
-  textGenerationApiURL: '/api/text_generation',
-  fileUploaderApiURL: '/api/file_uploader',
-  storiesStorageApiURL: '/api/story_storage',
+  videoGenerationApiURL: 'https://dreamboard-backend-647572723706.us-central1.run.app/api/video_generation',
+  imageGenerationApiURL: 'https://dreamboard-backend-647572723706.us-central1.run.app/api/image_generation',
+  textGenerationApiURL: 'https://dreamboard-backend-647572723706.us-central1.run.app/api/text_generation',
+  fileUploaderApiURL: 'https://dreamboard-backend-647572723706.us-central1.run.app/api/file_uploader',
+  storiesStorageApiURL: 'https://dreamboard-backend-647572723706.us-central1.run.app/api/story_storage',
+  clientID: '647572723706-3n8bqqqhtsdg2sj7k80oamcu6nuv42s1.apps.googleusercontent.com',
   proxyURL: '', // proxy url is just api/handleRequest for Nodejs server in PROD
-  clientID: '',
 };
